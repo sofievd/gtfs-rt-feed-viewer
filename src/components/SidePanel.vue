@@ -10,11 +10,19 @@
     <hr class="border-t-2 border-[#7977A6]" />
     <div class="px-6 py-4">
       <h2 class="text-base font-bold">History</h2>
-      <ul v-if="recentFiles.length" class="mt-2 space-y-1 text-sm">
-        <li v-for="(name, index) in recentFiles" :key="index" class="truncate" :title="name">
-          {{ name }}
+      <ul v-if="recentFiles.length" class="mt-2 space-y-2 text-sm">
+        <li v-for="(file, index) in recentFiles" :key="index">
+          <div class="truncate" :title="file.name">{{ file.name }}</div>
+          <time v-if="file.timestampIso" :datetime="file.timestampIso" class="block whitespace-pre text-xs">
+            {{ file.timestampIso.slice(0, 10) + '  ' + file.timestampIso.slice(11, 19) + ' UTC' }}
+          </time>
+          <span v-else class="block text-xs">Feed timestamp unavailable</span>
         </li>
       </ul>
+      <button type="button" class="mt-3 rounded border border-[#7977A6] px-2 py-1 text-sm hover:underline disabled:opacity-50"
+              :disabled="!recentFiles.length" @click="$emit('clear-history')">
+        Clear history
+      </button>
     </div>
     <hr class="border-t-2 border-[#7977A6]" />
     <div class="px-6 py-6">
@@ -37,6 +45,6 @@ export default {
     theme: { type: String, required: true },
     recentFiles: { type: Array, required: true },
   },
-  emits: ['home', 'toggle-theme'],
+  emits: ['home', 'toggle-theme', 'clear-history'],
 }
 </script>

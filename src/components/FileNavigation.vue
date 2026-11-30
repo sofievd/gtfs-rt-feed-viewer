@@ -42,6 +42,7 @@
 
 <script>
 import { XMarkIcon } from '@heroicons/vue/24/outline';
+import { getFeedTimestampIso } from '@/utils/fileDetails.js';
 
 export default {
   name: 'FileNavigation',
@@ -61,11 +62,7 @@ export default {
   },
   computed: {
     timestampIso() {
-      if (!this.feedHeader || !Object.prototype.hasOwnProperty.call(this.feedHeader, 'timestamp') ||
-          this.feedHeader.timestamp == null) return null;
-      const seconds = Number(this.feedHeader.timestamp.toString());
-      const date = new Date(seconds * 1000);
-      return seconds >= 0 && Number.isFinite(date.getTime()) ? date.toISOString() : null;
+      return getFeedTimestampIso(this.feedHeader);
     },
     tabs() {
       return [

@@ -127,20 +127,23 @@ export default {
       if (!file) return
 
       if (!/\.(pb|pbf)$/i.test(file.name)) {
+        this.fileName = '';
         this.statusMessageFile = "Please upload a valid .pb or .pbf file."
         return
       }
 
       this.fileName = file.name;
-
-      const reader = new FileReader();
-      reader.onload = async (e) => {
-        const arrayBuffer = e.target.result;
-        const uint8Array = new Uint8Array(arrayBuffer);
-        this.$emit('file-buffer', uint8Array, file.name, { source: 'upload' });
+      this.statusMessageFile = '';
+      this.isLoading = true;
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        this.$emit('file-buffer', bytes, file.name, { source: 'upload' });
+      } catch (_) {
+        this.fileName = '';
+        this.statusMessageFile = 'Unable to read this file.';
+      } finally {
+        this.isLoading = false;
       }
-      reader.readAsArrayBuffer(file);
-
     },
     triggerFileInput() {
       this.$refs.fileInput.click()

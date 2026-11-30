@@ -1,6 +1,7 @@
 <template>
   <div class="flex min-h-screen bg-[#F0F0FA] font-sans">
-    <SidePanel :theme="theme" :recent-files="recentFiles" @home="resetFeed" @toggle-theme="toggleTheme" />
+    <SidePanel :theme="theme" :recent-files="recentFiles" @home="resetFeed" @toggle-theme="toggleTheme"
+               @clear-history="setRecentFiles([])" />
     <div class="min-w-0 flex-1">
       <header v-if="loadedFile" ref="fileHeader" class="sticky top-0 z-50 bg-[#F0F0FA]">
         <FileNavigation :file-name="loadedFile.name" :active-view="activeView"
@@ -28,6 +29,7 @@ import { RouterView } from 'vue-router';
 import FileNavigation from '@/components/FileNavigation.vue';
 import SidePanel from '@/components/SidePanel.vue';
 import { decodeFeed, downloadFeed } from '@/utils/feedLoading.js';
+import { getFeedTimestampIso } from '@/utils/fileDetails.js';
 import { getVehicleEntities } from '@/utils/vehiclePositions.js';
 
 const HISTORY_LIMIT = 10;
@@ -35,9 +37,12 @@ const HISTORY_KEY = 'gtfs-file-history';
 
 function savedFileHistory() {
   try {
-    const history = JSON.parse(localStorage.getItem(HISTORY_KEY));
+    const history = JSON.parse(sessionStorage.getItem(HISTORY_KEY));
     return Array.isArray(history)
-      ? history.filter(name => typeof name === 'string').slice(0, HISTORY_LIMIT)
+      ? history
+        .map(entry => typeof entry === 'string' ? { name: entry } : entry)
+        .filter(entry => typeof entry?.name === 'string')
+        .slice(0, HISTORY_LIMIT)
       : [];
   } catch (_) {
     return [];
@@ -101,11 +106,15 @@ export default {
       this.fileVersion += 1;
       this.loadedFile = { ...file, feed: markRaw(file.feed), version: this.fileVersion };
     },
+    setRecentFiles(files) {
+      this.recentFiles = files;
+      try { sessionStorage.setItem(HISTORY_KEY, JSON.stringify(files)); } catch (_) { /* Storage may be unavailable. */ }
+    },
     async handleFeedLoaded(file) {
       this.clearFeedRefresh();
       this.setLoadedFile(file);
-      this.recentFiles = [file.name, ...this.recentFiles].slice(0, HISTORY_LIMIT);
-      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(this.recentFiles)); } catch (_) { /* Storage may be unavailable. */ }
+      const entry = { name: file.name, timestampIso: getFeedTimestampIso(file.feed.header) };
+      this.setRecentFiles([entry, ...this.recentFiles].slice(0, HISTORY_LIMIT));
       this.activeView = this.hasMap ? 'map' : 'json';
       if (this.$route.name !== 'feed') await this.$router.push('/feed');
       this.scrollToFeed();

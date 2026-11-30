@@ -52,3 +52,10 @@ export function getFileDetails(file) {
   );
   return rows;
 }
+
+export function getFeedTimestampIso(header) {
+  if (!header || !hasField(header, 'timestamp') || header.timestamp == null) return null;
+  const seconds = Number(header.timestamp.toString());
+  const date = new Date(seconds * 1000);
+  return seconds >= 0 && Number.isFinite(date.getTime()) ? date.toISOString() : null;
+}
