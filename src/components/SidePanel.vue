@@ -8,13 +8,19 @@
       <RouterLink to="/about" class="hover:underline" exact-active-class="underline">About</RouterLink>
     </nav>
     <hr class="border-t-2 border-[#7977A6]" />
-<!--    <div class="px-6 py-4">-->
-<!--      <span class="text-base font-bold">History</span>-->
-<!--    </div>-->
-<!--    <hr class="border-t-2 border-[#7977A6]" />-->
+    <div class="px-6 py-4">
+      <h2 class="text-base font-bold">History</h2>
+      <ul v-if="recentFiles.length" class="mt-2 space-y-1 text-sm">
+        <li v-for="(name, index) in recentFiles" :key="index" class="truncate" :title="name">
+          {{ name }}
+        </li>
+      </ul>
+    </div>
+    <hr class="border-t-2 border-[#7977A6]" />
     <div class="px-6 py-6">
-      <button type="button" class="theme-toggle" @click="$emit('toggle-theme')">
-        {{ theme === 'dark' ? 'Light mode' : 'Dark mode' }}
+      <button type="button" class="theme-toggle" aria-label="Dark mode"
+              :aria-pressed="theme === 'dark'" @click="$emit('toggle-theme')">
+        <component :is="theme === 'dark' ? 'SunIcon' : 'MoonIcon'" class="size-5" aria-hidden="true" />
       </button>
     </div>
   </aside>
@@ -22,11 +28,15 @@
 
 <script>
 import { RouterLink } from 'vue-router';
+import { MoonIcon, SunIcon } from '@heroicons/vue/24/outline';
 
 export default {
   name: 'SidePanel',
-  components: { RouterLink },
-  props: { theme: { type: String, required: true } },
+  components: { RouterLink, MoonIcon, SunIcon },
+  props: {
+    theme: { type: String, required: true },
+    recentFiles: { type: Array, required: true },
+  },
   emits: ['home', 'toggle-theme'],
 }
 </script>

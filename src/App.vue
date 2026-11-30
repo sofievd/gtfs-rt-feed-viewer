@@ -1,6 +1,6 @@
 <template>
   <div class="flex min-h-screen bg-[#F0F0FA] font-sans">
-    <SidePanel :theme="theme" @home="resetFeed" @toggle-theme="toggleTheme" />
+    <SidePanel :theme="theme" :recent-files="recentFiles" @home="resetFeed" @toggle-theme="toggleTheme" />
     <div class="min-w-0 flex-1">
       <header v-if="loadedFile" ref="fileHeader" class="sticky top-0 z-50 bg-[#F0F0FA]">
         <FileNavigation :file-name="loadedFile.name" :active-view="activeView"
@@ -30,6 +30,20 @@ import SidePanel from '@/components/SidePanel.vue';
 import { decodeFeed, downloadFeed } from '@/utils/feedLoading.js';
 import { getVehicleEntities } from '@/utils/vehiclePositions.js';
 
+const HISTORY_LIMIT = 10;
+const HISTORY_KEY = 'gtfs-file-history';
+
+function savedFileHistory() {
+  try {
+    const history = JSON.parse(localStorage.getItem(HISTORY_KEY));
+    return Array.isArray(history)
+      ? history.filter(name => typeof name === 'string').slice(0, HISTORY_LIMIT)
+      : [];
+  } catch (_) {
+    return [];
+  }
+}
+
 function savedTheme() {
   try {
     return localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
@@ -48,6 +62,7 @@ export default {
       viewerKey: 0,
       fileVersion: 0,
       theme: savedTheme(),
+      recentFiles: savedFileHistory(),
       refreshController: null,
       refreshError: '',
       refreshIntervalSeconds: 0,
@@ -89,6 +104,8 @@ export default {
     async handleFeedLoaded(file) {
       this.clearFeedRefresh();
       this.setLoadedFile(file);
+      this.recentFiles = [file.name, ...this.recentFiles].slice(0, HISTORY_LIMIT);
+      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(this.recentFiles)); } catch (_) { /* Storage may be unavailable. */ }
       this.activeView = this.hasMap ? 'map' : 'json';
       if (this.$route.name !== 'feed') await this.$router.push('/feed');
       this.scrollToFeed();

@@ -16,7 +16,7 @@
           aria-describedby="feed-url-status"
           placeholder="Enter file URL"
           enterkeyhint="go"
-          @keydown.enter.prevent="downloadFile"
+           @keydown.enter.prevent="downloadFile()"
           class="flex-1 min-w-0 w-full px-8 py-4 border-2 border-black/24 bg-[#E3E1F5] rounded-lg text-left text-[#4A4966] placeholder:text-[#4A4966] text-l"
       />
 
@@ -105,7 +105,7 @@ export default {
     loadExample(path) {
       if (this.isLoading) return;
       this.fileUrl = new URL(this.exampleBaseUrl + 'hsl-' + path + '.pb', window.location.href).href;
-      return this.downloadFile();
+      return this.downloadFile('example');
     },
     onDragOver() {
       this.isDragging = true
@@ -145,7 +145,7 @@ export default {
     triggerFileInput() {
       this.$refs.fileInput.click()
     },
-    async downloadFile() {
+    async downloadFile(source = 'url') {
       if (this.isLoading) return;
       if (!this.fileUrl) {
         this.statusMessageUrl = "Please paste a URL!"
@@ -167,7 +167,7 @@ export default {
         this.statusMessageUrl = "File downloaded successfully!"
 
         const fileName = feedUrl.pathname.split('/').pop() || feedUrl.hostname;
-        this.$emit("file-buffer", uint8Array, fileName, { source: 'url', url: feedUrl.href })
+        this.$emit("file-buffer", uint8Array, fileName, { source, url: feedUrl.href })
       } catch (error) {
         console.log(error);
         this.statusMessageUrl = "Unable to download this feed. Check the URL and whether the server allows browser access (CORS)."

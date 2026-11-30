@@ -20,6 +20,7 @@ export function getFileDetails(file) {
   const timestamp = hasField(header, 'timestamp') ? header.timestamp?.toString() : null;
   const timestampDate = timestamp == null ? missing : formatDate(Number(timestamp) * 1000);
   const incrementality = header.incrementality ?? 0;
+  const sourceLabels = { url: 'URL', upload: 'Upload', example: 'Example' };
   let firstUpdated = Infinity;
   let lastUpdated = -Infinity;
   for (const entity of entities) {
@@ -34,9 +35,9 @@ export function getFileDetails(file) {
   const rows = [
     { label: 'Filename', value: file.name || missing },
     { label: 'Size', value: formatSize(file.size) },
-    { label: 'Source', value: file.source === 'url' ? 'URL' : file.source === 'upload' ? 'Upload' : missing },
+    { label: 'Source', value: sourceLabels[file.source] ?? missing },
   ];
-  if (file.source === 'url') rows.push({ label: 'Source URL', value: file.url || missing });
+  if (file.source === 'url' || file.source === 'example') rows.push({ label: 'Source URL', value: file.url || missing });
   rows.push(
     { label: 'GTFS Realtime version', value: header.gtfsRealtimeVersion || missing },
     { label: 'Feed timestamp (UTC)', value: timestamp == null ? missing : timestampDate === missing ? missing : timestampDate},
