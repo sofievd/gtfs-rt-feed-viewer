@@ -4,23 +4,26 @@
       No valid vehicle positions are available in this feed.
     </p>
     <template v-else>
-      <p v-if="tileError" role="status" class="mb-3 shrink-0 text-sm text-amber-800">
-        {{ tileError }}
+      <p v-if="mapError" role="status" class="mb-3 shrink-0 text-sm text-amber-800">
+        {{ mapError }}
       </p>
-      <div ref="mapContainer" class="vehicle-map rounded-xl border border-gray-200"
+      <div v-if="apiKey" ref="mapContainer" class="vehicle-map rounded-xl border border-gray-200"
            role="region" aria-label="Vehicle positions map"></div>
     </template>
     <p class="shrink-0 py-3 text-sm text-gray-600" role="status">
-      {{ positions.length }} out of {{ entities.length }} positions shown on map, {{ skippedCount }} errors
+      {{ positions.length }} valid vehicle positions out of {{ entities.length }}, {{ skippedCount }} errors
     </p>
   </div>
 </template>
 
 <script>
 import { markRaw } from 'vue';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import { config, LngLatBounds, Map, Marker, Popup } from '@maptiler/sdk';
+import '@maptiler/sdk/dist/maptiler-sdk.css';
 import { getVehiclePositions } from '@/utils/vehiclePositions.js';
+
+const apiKey = import.meta.env.VITE_MAPTILER_API_KEY?.trim();
+const mapLoadError = 'Unable to load the MapTiler map. Check the browser key, allowed origin, and network connection.';
 
 export default {
   name: 'GtfsMapView',
@@ -29,7 +32,7 @@ export default {
     theme: { type: String, default: 'light' },
   },
   data() {
-    return { map: null, tileLayer: null, resizeObserver: null, tileError: '' }
+    return { apiKey, map: null, markers: [], resizeObserver: null, mapError: '' }
   },
   computed: {
     vehiclePositions() {
@@ -41,12 +44,18 @@ export default {
     skippedCount() {
       return this.vehiclePositions.skippedCount;
     },
+    mapStyle() {
+      const style = this.theme === 'dark' ? 'base-v4-dark' : 'base-v4';
+      const url = new URL(`https://api.maptiler.com/maps/${style}/style.json`);
+      url.searchParams.set('key', this.apiKey);
+      return url.href;
+    },
   },
   mounted() {
     this.createMap();
   },
   activated() {
-    this.$nextTick(() => this.map?.invalidateSize({ pan: false }));
+    this.$nextTick(() => this.map?.resize());
   },
   beforeUnmount() {
     this.destroyMap();
@@ -57,72 +66,67 @@ export default {
       this.$nextTick(this.createMap);
     },
     theme() {
-      this.updateTileLayer();
+      if (!this.map) return;
+      this.mapError = '';
+      this.map.setStyle(this.mapStyle);
     },
   },
   methods: {
     createMap() {
-      if (this.map || !this.$refs.mapContainer || !this.positions.length) return;
-
-      this.tileError = '';
-      this.map = markRaw(L.map(this.$refs.mapContainer));
-      this.updateTileLayer();
-
-      const coordinates = [];
-      for (const position of this.positions) {
-        const coordinate = [position.latitude, position.longitude];
-        coordinates.push(coordinate);
-        const label = position.entity.vehicle.vehicle?.label ||
-          position.entity.vehicle.vehicle?.id || position.entity.id || 'Vehicle';
-        L.marker(coordinate, {
-          icon: this.createIcon(position.bearing),
-          title: String(label),
-          alt: String(label),
-          keyboard: true,
-        }).bindPopup(this.createPopup(position)).addTo(this.map);
+      if (this.map || !this.positions.length) return;
+      if (!this.apiKey) {
+        this.mapError = 'MapTiler requires a browser API key. Set VITE_MAPTILER_API_KEY to enable the map.';
+        return;
       }
 
-      if (coordinates.length === 1) {
-        this.map.setView(coordinates[0], 16);
-      } else {
-        this.map.fitBounds(coordinates, { padding: [24, 24], maxZoom: 16 });
-      }
+      const container = this.$refs.mapContainer;
+      if (!container) return;
 
-      this.resizeObserver = markRaw(new ResizeObserver(() => {
-        this.map?.invalidateSize({ pan: false });
-      }));
-      this.resizeObserver.observe(this.$refs.mapContainer);
-    },
-    updateTileLayer(fallback = false) {
-      if (!this.map) return;
-      if (this.tileLayer) this.map.removeLayer(this.tileLayer);
-      if (!fallback) this.tileError = '';
-      const dark = this.theme === 'dark' && !fallback;
-      const osmAttribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-      const layer = L.tileLayer(dark
-        ? 'https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png'
-        : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        className: fallback ? 'fallback-tiles' : '',
-        attribution: dark
-          ? '&copy; <a href="https://stadiamaps.com/attribution/">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          : osmAttribution,
-      });
-      this.tileLayer = markRaw(layer);
-      layer.on('tileerror', () => {
-        if (this.tileLayer !== layer) return;
-        if (dark) {
-          this.tileError = 'Dark map tiles could not be loaded; showing an alternative map.';
-          this.updateTileLayer(true);
-        } else {
-          this.tileError = 'Map tiles could not be loaded. Vehicle positions are still available; check your internet connection.';
+      this.mapError = '';
+      config.apiKey = this.apiKey;
+      const firstPosition = this.positions[0];
+      const center = [firstPosition.longitude, firstPosition.latitude];
+      try {
+        this.map = markRaw(new Map({ container, style: this.mapStyle, center, zoom: 16 }));
+        this.map.on('error', () => {
+          this.mapError = mapLoadError;
+        });
+
+        const bounds = new LngLatBounds();
+        for (const position of this.positions) {
+          const coordinate = [position.longitude, position.latitude];
+          bounds.extend(coordinate);
+          const label = position.entity.vehicle.vehicle?.label ||
+            position.entity.vehicle.vehicle?.id || position.entity.id || 'Vehicle';
+          const marker = new Marker({
+            element: this.createIcon(position.bearing, String(label)),
+            rotationAlignment: 'map',
+          }).setLngLat(coordinate);
+          this.map.addMarker(marker);
+          marker.setPopup(new Popup({ offset: 16 }).setDOMContent(this.createPopup(position)));
+          this.markers.push(markRaw(marker));
         }
-      });
-      layer.addTo(this.map);
+
+        if (this.positions.length > 1) {
+          this.map.fitBounds(bounds, { padding: 24, maxZoom: 16, duration: 0 });
+        }
+
+        this.resizeObserver = markRaw(new ResizeObserver(() => this.map?.resize()));
+        this.resizeObserver.observe(container);
+      } catch (_) {
+        if (this.map) {
+          this.destroyMap();
+        } else {
+          container.replaceChildren();
+        }
+        this.mapError = mapLoadError;
+      }
     },
-    createIcon(bearing) {
+    createIcon(bearing, label) {
       const icon = document.createElement('div');
       icon.className = 'vehicle-map-symbol';
+      icon.title = label;
+      icon.setAttribute('aria-label', label);
       if (bearing !== null) {
         const arrow = document.createElement('span');
         arrow.className = 'vehicle-map-direction';
@@ -132,13 +136,7 @@ export default {
       const dot = document.createElement('span');
       dot.className = 'vehicle-map-dot';
       icon.append(dot);
-      return L.divIcon({
-        html: icon,
-        className: 'vehicle-map-marker',
-        iconSize: [32, 32],
-        iconAnchor: [16, 16],
-        popupAnchor: [0, -16],
-      });
+      return icon;
     },
     createPopup(position) {
       const { entity, latitude, longitude, bearing } = position;
@@ -169,9 +167,10 @@ export default {
     destroyMap() {
       this.resizeObserver?.disconnect();
       this.resizeObserver = null;
+      for (const marker of this.markers) marker.remove();
+      this.markers = [];
       this.map?.remove();
       this.map = null;
-      this.tileLayer = null;
     },
   },
 }
@@ -189,13 +188,13 @@ export default {
   flex: 1;
   min-height: 0;
   width: 100%;
-  /* Keep Leaflet panes and controls below the site header. */
+  /* Keep map controls below the site header. */
   isolation: isolate;
   z-index: 0;
 }
 
 .vehicle-map :deep(.vehicle-map-symbol) {
-  position: relative;
+  cursor: pointer;
   width: 32px;
   height: 32px;
 }

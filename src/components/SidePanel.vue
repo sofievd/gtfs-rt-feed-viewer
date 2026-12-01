@@ -12,15 +12,21 @@
       <h2 class="text-base font-bold">History</h2>
       <ul v-if="recentFiles.length" class="mt-2 space-y-2 text-sm">
         <li v-for="(file, index) in recentFiles" :key="index">
-          <div class="truncate" :title="file.name">{{ file.name }}</div>
-          <time v-if="file.timestampIso" :datetime="file.timestampIso" class="block whitespace-pre text-xs">
-            {{ file.timestampIso.slice(0, 10) + '  ' + file.timestampIso.slice(11, 19) + ' UTC' }}
-          </time>
-          <span v-else class="block text-xs">Feed timestamp unavailable</span>
+          <button type="button" class="block w-full cursor-pointer rounded text-left hover:underline"
+                  @click="$emit('open-history', file)">
+            <span class="block truncate" :title="file.name">{{ file.name }}</span>
+            <time v-if="file.timestampIso" :datetime="file.timestampIso" class="block whitespace-pre text-xs">
+              {{ file.timestampIso.slice(0, 10) + '  ' + file.timestampIso.slice(11, 19) + ' UTC' }}
+            </time>
+            <span v-else class="block text-xs">Feed timestamp unavailable</span>
+          </button>
         </li>
       </ul>
-      <button type="button" class="mt-3 rounded border border-[#7977A6] px-2 py-1 text-sm hover:underline disabled:opacity-50"
-              :disabled="!recentFiles.length" @click="$emit('clear-history')">
+      <p v-else class="mt-2 text-sm">Nothing to show yet</p>
+      <p v-if="historyError" role="alert" class="mt-2 text-sm text-red-700">{{ historyError }}</p>
+      <p v-if="historyStorageError" role="status" class="mt-2 text-sm">{{ historyStorageError }}</p>
+      <button v-if="recentFiles.length" type="button" class="mt-3 rounded border border-[#7977A6] px-2 py-1 text-sm hover:underline"
+              @click="$emit('clear-history')">
         Clear history
       </button>
     </div>
@@ -44,7 +50,9 @@ export default {
   props: {
     theme: { type: String, required: true },
     recentFiles: { type: Array, required: true },
+    historyError: { type: String, default: '' },
+    historyStorageError: { type: String, default: '' },
   },
-  emits: ['home', 'toggle-theme', 'clear-history'],
+  emits: ['home', 'toggle-theme', 'clear-history', 'open-history'],
 }
 </script>

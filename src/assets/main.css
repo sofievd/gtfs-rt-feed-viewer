@@ -49,12 +49,6 @@ body { background: var(--theme-background); color: var(--theme-text); }
 [data-theme='dark'] :is([class~='hover:bg-indigo-100']):hover { background-color: #444359; }
 [data-theme='dark'] table tbody tr + tr { border-color: var(--theme-border); }
 
-/* Fallback tiles retain a dark appearance if the dark tile service is unavailable. */
-[data-theme='dark'] .leaflet-tile-pane .fallback-tiles { filter: invert(1) hue-rotate(180deg) brightness(.8) contrast(.9); }
 [data-theme='dark'] .vehicle-map .vehicle-map-dot { background: #aaa8f0; }
 [data-theme='dark'] .vehicle-map .vehicle-map-direction::before { border-bottom-color: #aaa8f0; }
-[data-theme='dark'] .leaflet-popup-content-wrapper,
-[data-theme='dark'] .leaflet-popup-tip,
-[data-theme='dark'] .leaflet-bar a,
-[data-theme='dark'] .leaflet-control-attribution { background: var(--theme-sidebar); color: var(--theme-text); }
-[data-theme='dark'] .leaflet-control-attribution a { color: #c5c4ff; }
+[data-theme='dark'] .vehicle-map .maplibregl-popup-content { background: var(--theme-sidebar); color: var(--theme-text); }

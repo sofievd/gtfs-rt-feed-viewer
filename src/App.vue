@@ -1,7 +1,8 @@
 <template>
   <div class="flex min-h-screen bg-[#F0F0FA] font-sans">
     <SidePanel :theme="theme" :recent-files="recentFiles" @home="resetFeed" @toggle-theme="toggleTheme"
-               @clear-history="setRecentFiles([])" />
+               :history-error="historyError" :history-storage-error="historyStorageError"
+               @open-history="reopenFeed" @clear-history="setRecentFiles([])" />
     <div class="min-w-0 flex-1">
       <header v-if="loadedFile" ref="fileHeader" class="sticky top-0 z-50 bg-[#F0F0FA]">
         <FileNavigation :file-name="loadedFile.name" :active-view="activeView"
@@ -31,23 +32,7 @@ import SidePanel from '@/components/SidePanel.vue';
 import { decodeFeed, downloadFeed } from '@/utils/feedLoading.js';
 import { getFeedTimestampIso } from '@/utils/fileDetails.js';
 import { getVehicleEntities } from '@/utils/vehiclePositions.js';
-
-const HISTORY_LIMIT = 10;
-const HISTORY_KEY = 'gtfs-file-history';
-
-function savedFileHistory() {
-  try {
-    const history = JSON.parse(sessionStorage.getItem(HISTORY_KEY));
-    return Array.isArray(history)
-      ? history
-        .map(entry => typeof entry === 'string' ? { name: entry } : entry)
-        .filter(entry => typeof entry?.name === 'string')
-        .slice(0, HISTORY_LIMIT)
-      : [];
-  } catch (_) {
-    return [];
-  }
-}
+import { HISTORY_LIMIT, readFeedHistory, writeFeedHistory, encodeFeedSnapshot, decodeFeedSnapshot } from '@/utils/feedHistory.js';
 
 function savedTheme() {
   try {
@@ -67,7 +52,9 @@ export default {
       viewerKey: 0,
       fileVersion: 0,
       theme: savedTheme(),
-      recentFiles: savedFileHistory(),
+      recentFiles: readFeedHistory(),
+      historyError: '',
+      historyStorageError: '',
       refreshController: null,
       refreshError: '',
       refreshIntervalSeconds: 0,
@@ -108,13 +95,37 @@ export default {
     },
     setRecentFiles(files) {
       this.recentFiles = files;
-      try { sessionStorage.setItem(HISTORY_KEY, JSON.stringify(files)); } catch (_) { /* Storage may be unavailable. */ }
+      this.historyError = '';
+      try {
+        writeFeedHistory(files);
+        this.historyStorageError = '';
+      } catch (_) {
+        this.historyStorageError = files.length
+          ? 'Some history entries may disappear when you reload.'
+          : 'Unable to clear saved history from browser storage.';
+      }
     },
     async handleFeedLoaded(file) {
+      const { name, bytes, source, url, loadedAt } = file;
+      const entry = { name, bytes: encodeFeedSnapshot(bytes), source, url, loadedAt,
+        timestampIso: getFeedTimestampIso(file.feed.header) };
+      this.setRecentFiles([entry, ...this.recentFiles].slice(0, HISTORY_LIMIT));
+      await this.openFeed(file);
+    },
+    async reopenFeed(entry) {
+      this.historyError = '';
+      let file;
+      try {
+        file = decodeFeed(decodeFeedSnapshot(entry.bytes), entry.name, entry);
+      } catch (_) {
+        this.historyError = 'Unable to reopen this saved feed.';
+        return;
+      }
+      await this.openFeed({ ...file, loadedAt: entry.loadedAt ?? file.loadedAt });
+    },
+    async openFeed(file) {
       this.clearFeedRefresh();
       this.setLoadedFile(file);
-      const entry = { name: file.name, timestampIso: getFeedTimestampIso(file.feed.header) };
-      this.setRecentFiles([entry, ...this.recentFiles].slice(0, HISTORY_LIMIT));
       this.activeView = this.hasMap ? 'map' : 'json';
       if (this.$route.name !== 'feed') await this.$router.push('/feed');
       this.scrollToFeed();

@@ -11,6 +11,7 @@ export function decodeFeed(bytes, name, { source = 'upload', url = null } = {}) 
     feed: root.transit_realtime.FeedMessage.decode(bytes),
     name,
     size: bytes.byteLength,
+    bytes,
     source,
     url,
     loadedAt: Date.now(),

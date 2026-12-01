@@ -1,5 +1,5 @@
 <template>
-  <section class="w-full text-left">
+  <section class="w-full text-left pl-4">
     <h2 class="mb-6 text-2xl font-semibold text-[#4A4966]" >Overview</h2>
     <dl class="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
       <template v-for="row in rows" :key="row.label">
