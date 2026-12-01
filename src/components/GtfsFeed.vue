@@ -7,7 +7,7 @@
         <hr v-if="index < feed.entity.length - 1" class="border-t border-indigo-900 my-2" />
       </div>
     </div>
-    <GtfsTableView v-else-if="activeView === 'table'" :feed="feed" />
+    <GtfsTableView v-else-if="activeView === 'table'" :feed="feed" :age-label="loadedFile.ageLabel" />
     <GtfsMapView v-else-if="activeView === 'map' && vehicleEntities.length" :entities="vehicleEntities" :theme="theme" />
     <FileDetails v-else-if="activeView === 'details'" :file="loadedFile" />
   </div>

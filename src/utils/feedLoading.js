@@ -6,14 +6,31 @@ export async function downloadFeed(url, options) {
   return new Uint8Array(await response.arrayBuffer());
 }
 
-export function decodeFeed(bytes, name, { source = 'upload', url = null } = {}) {
+function formatFeedAge(header, loadedAt) {
+  if (!Number.isFinite(loadedAt) || !header || !Object.hasOwn(header, 'timestamp') ||
+      header.timestamp == null) return '-';
+
+  const timestamp = Number(header.timestamp.toString());
+  if (!Number.isSafeInteger(timestamp) || timestamp < 0) return '-';
+
+  const ageSeconds = Math.floor(loadedAt / 1000) - timestamp;
+  const seconds = Math.abs(ageSeconds);
+  const sign = ageSeconds < 0 ? '-' : '';
+  return seconds < 60
+    ? sign + seconds + 's'
+    : sign + Math.floor(seconds / 60) + 'min ' + (seconds % 60) + 's';
+}
+
+export function decodeFeed(bytes, name, { source = 'upload', url = null, loadedAt = Date.now(), ageLabel } = {}) {
+  const feed = root.transit_realtime.FeedMessage.decode(bytes);
   return {
-    feed: root.transit_realtime.FeedMessage.decode(bytes),
+    feed,
     name,
     size: bytes.byteLength,
     bytes,
     source,
     url,
-    loadedAt: Date.now(),
+    loadedAt,
+    ageLabel: ageLabel ?? formatFeedAge(feed.header, loadedAt),
   };
 }

@@ -106,8 +106,8 @@ export default {
       }
     },
     async handleFeedLoaded(file) {
-      const { name, bytes, source, url, loadedAt } = file;
-      const entry = { name, bytes: encodeFeedSnapshot(bytes), source, url, loadedAt,
+      const { name, bytes, source, url, loadedAt, ageLabel } = file;
+      const entry = { name, bytes: encodeFeedSnapshot(bytes), source, url, loadedAt, ageLabel,
         timestampIso: getFeedTimestampIso(file.feed.header) };
       this.setRecentFiles([entry, ...this.recentFiles].slice(0, HISTORY_LIMIT));
       await this.openFeed(file);
@@ -116,12 +116,12 @@ export default {
       this.historyError = '';
       let file;
       try {
-        file = decodeFeed(decodeFeedSnapshot(entry.bytes), entry.name, entry);
+        file = decodeFeed(decodeFeedSnapshot(entry.bytes), entry.name, { ...entry, loadedAt: entry.loadedAt ?? null });
       } catch (_) {
         this.historyError = 'Unable to reopen this saved feed.';
         return;
       }
-      await this.openFeed({ ...file, loadedAt: entry.loadedAt ?? file.loadedAt });
+      await this.openFeed(file);
     },
     async openFeed(file) {
       this.clearFeedRefresh();
