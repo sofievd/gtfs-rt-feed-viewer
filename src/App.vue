@@ -1,11 +1,31 @@
 <template>
-  <div class="flex min-h-screen bg-[#F0F0FA] font-sans">
-    <SidePanel :theme="theme" :recent-files="recentFiles" @home="resetFeed" @toggle-theme="toggleTheme"
-               :history-error="historyError" :history-storage-error="historyStorageError"
-               @open-history="reopenFeed" @clear-history="setRecentFiles([])" />
-    <div class="min-w-0 flex-1">
-      <header v-if="loadedFile" ref="fileHeader" class="sticky top-0 z-50 bg-[#F0F0FA]">
-        <FileNavigation :file-name="loadedFile.name" :active-view="activeView"
+  <div class="flex min-h-screen bg-[#F0F0FA] font-sans" :class="{ 'mobile-sidebar-open': sidebarOpen }">
+    <div v-if="sidebarOpen" class="fixed inset-0 z-[60] bg-black/30 lg:hidden"
+         aria-hidden="true" @click="closeSidebar"></div>
+    <div id="site-sidebar" class="fixed top-0 bottom-0 left-0 z-[70] w-3/4 shrink-0 lg:sticky lg:bottom-auto lg:z-auto lg:block lg:h-screen lg:w-[300px]"
+         :class="{ hidden: !sidebarOpen }" :role="sidebarOpen ? 'dialog' : null"
+         :aria-modal="sidebarOpen ? 'true' : null" :aria-label="sidebarOpen ? 'Site menu' : null"
+         @keydown.esc.stop="closeSidebar" @keydown.tab="keepSidebarFocus">
+      <button ref="sidebarClose" type="button" aria-label="Close site menu"
+              class="absolute top-3 right-2 grid size-11 cursor-pointer place-items-center rounded text-[#4A4966] hover:bg-indigo-100 focus-visible:outline-2 lg:hidden"
+              @click="closeSidebar">
+        <XMarkIcon class="size-6" aria-hidden="true" />
+      </button>
+      <SidePanel :theme="theme" :recent-files="recentFiles" @home="resetFeed" @toggle-theme="toggleTheme"
+                 :history-error="historyError" :history-storage-error="historyStorageError"
+                 @open-history="reopenFeed" @clear-history="setRecentFiles([])" />
+    </div>
+    <div class="min-w-0 flex-1" :inert="sidebarOpen">
+      <header ref="fileHeader" class="sticky top-0 z-50 bg-[#F0F0FA]" :class="{ 'lg:hidden': !loadedFile }">
+        <div class="border-b border-[#7977A6] px-2 lg:hidden">
+          <button ref="sidebarToggle" type="button" aria-label="Open site menu" aria-controls="site-sidebar"
+                  :aria-expanded="sidebarOpen"
+                  class="grid size-11 cursor-pointer place-items-center rounded text-[#4A4966] hover:bg-indigo-100 focus-visible:outline-2"
+                  @click="openSidebar">
+            <Bars3Icon class="size-6" aria-hidden="true" />
+          </button>
+        </div>
+        <FileNavigation v-if="loadedFile" :file-name="loadedFile.name" :active-view="activeView"
                         :feed-header="loadedFile.feed.header" :has-map="hasMap"
                         :can-refresh="canRefresh" :is-refreshing="refreshController !== null"
                         :refresh-interval-seconds="refreshIntervalSeconds"
@@ -27,6 +47,7 @@
 <script>
 import { markRaw } from 'vue';
 import { RouterView } from 'vue-router';
+import { Bars3Icon, XMarkIcon } from '@heroicons/vue/24/outline';
 import FileNavigation from '@/components/FileNavigation.vue';
 import SidePanel from '@/components/SidePanel.vue';
 import { decodeFeed, downloadFeed } from '@/utils/feedLoading.js';
@@ -44,10 +65,12 @@ function savedTheme() {
 
 export default {
   name: "App",
-  components: { RouterView, FileNavigation, SidePanel },
+  components: { RouterView, FileNavigation, SidePanel, Bars3Icon, XMarkIcon },
   data() {
     return {
       loadedFile: null,
+      sidebarOpen: false,
+      sidebarBreakpoint: null,
       activeView: 'json',
       viewerKey: 0,
       fileVersion: 0,
@@ -62,6 +85,9 @@ export default {
     }
   },
   watch: {
+    '$route.fullPath'() {
+      this.closeSidebar();
+    },
     '$route.name'(name) {
       if (name !== 'feed') this.clearFeedRefresh();
     },
@@ -74,7 +100,12 @@ export default {
       },
     },
   },
+  mounted() {
+    this.sidebarBreakpoint = markRaw(window.matchMedia('(min-width: 64rem)'));
+    this.sidebarBreakpoint.addEventListener('change', this.onSidebarBreakpointChange);
+  },
   beforeUnmount() {
+    this.sidebarBreakpoint?.removeEventListener('change', this.onSidebarBreakpointChange);
     this.clearFeedRefresh();
   },
   computed: {
@@ -86,6 +117,30 @@ export default {
     },
   },
   methods: {
+    openSidebar() {
+      this.sidebarOpen = true;
+      this.$nextTick(() => this.$refs.sidebarClose?.focus());
+    },
+    closeSidebar() {
+      if (!this.sidebarOpen) return;
+      this.sidebarOpen = false;
+      if (!this.sidebarBreakpoint?.matches) {
+        this.$nextTick(() => this.$refs.sidebarToggle?.focus({ preventScroll: true }));
+      }
+    },
+    onSidebarBreakpointChange(event) {
+      if (event.matches) this.closeSidebar();
+    },
+    keepSidebarFocus(event) {
+      if (!this.sidebarOpen) return;
+      const controls = event.currentTarget.querySelectorAll('a[href], button:not(:disabled)');
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey ? event.target === first : event.target === last) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    },
     toggleTheme() {
       this.theme = this.theme === 'light' ? 'dark' : 'light';
     },
@@ -124,6 +179,7 @@ export default {
       await this.openFeed(file);
     },
     async openFeed(file) {
+      this.closeSidebar();
       this.clearFeedRefresh();
       this.setLoadedFile(file);
       this.activeView = this.hasMap ? 'map' : 'json';
@@ -218,6 +274,7 @@ export default {
       });
     },
     async resetFeed() {
+      this.closeSidebar();
       this.clearFeedRefresh();
       await this.$router.push('/');
       this.loadedFile = null;
@@ -232,3 +289,9 @@ export default {
   },
 }
 </script>
+
+<style>
+body:has(.mobile-sidebar-open) {
+  overflow: hidden;
+}
+</style>

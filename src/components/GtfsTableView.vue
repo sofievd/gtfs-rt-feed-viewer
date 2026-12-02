@@ -1,7 +1,7 @@
 <template>
 
-  <div class="w-full overflow-x-auto text-[#4A4966]">
-    <table class="w-full text-center" v-if="feedType === 'tripUpdates'">
+  <div class="w-full min-w-0 overflow-x-auto text-[#4A4966]">
+    <table class="min-w-max w-full text-center" v-if="feedType === 'tripUpdates'">
       <thead>
       <tr class="border-b border-[#E3E1F5]">
         <th class="p-2">Trip Id</th>
