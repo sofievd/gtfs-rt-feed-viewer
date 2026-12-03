@@ -17,13 +17,15 @@
     </div>
     <div class="min-w-0 flex-1" :inert="sidebarOpen">
       <header ref="fileHeader" class="sticky top-0 z-50 bg-[#F0F0FA]" :class="{ 'lg:hidden': !loadedFile }">
-        <div class="border-b border-[#7977A6] px-2 lg:hidden">
+        <div class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center border-b border-[#7977A6] px-2 lg:hidden">
           <button ref="sidebarToggle" type="button" aria-label="Open site menu" aria-controls="site-sidebar"
                   :aria-expanded="sidebarOpen"
                   class="grid size-11 cursor-pointer place-items-center rounded text-[#4A4966] hover:bg-indigo-100 focus-visible:outline-2"
                   @click="openSidebar">
             <Bars3Icon class="size-6" aria-hidden="true" />
           </button>
+          <RouterLink to="/" class="justify-self-center rounded text-center text-base font-bold text-[#4A4966] focus-visible:outline-2"
+                      @click.prevent="resetFeed">GTFS-RT Toolbox</RouterLink>
         </div>
         <FileNavigation v-if="loadedFile" :file-name="loadedFile.name" :active-view="activeView"
                         :feed-header="loadedFile.feed.header" :has-map="hasMap"
@@ -46,14 +48,14 @@
 
 <script>
 import { markRaw } from 'vue';
-import { RouterView } from 'vue-router';
+import { RouterLink, RouterView } from 'vue-router';
 import { Bars3Icon, XMarkIcon } from '@heroicons/vue/24/outline';
 import FileNavigation from '@/components/FileNavigation.vue';
 import SidePanel from '@/components/SidePanel.vue';
 import { decodeFeed, downloadFeed } from '@/utils/feedLoading.js';
 import { getFeedTimestampIso } from '@/utils/fileDetails.js';
 import { getVehicleEntities } from '@/utils/vehiclePositions.js';
-import { HISTORY_LIMIT, readFeedHistory, writeFeedHistory, encodeFeedSnapshot, decodeFeedSnapshot } from '@/utils/feedHistory.js';
+import { HISTORY_LIMIT, readFeedHistory, writeFeedHistory } from '@/utils/feedHistory.js';
 
 function savedTheme() {
   try {
@@ -65,7 +67,7 @@ function savedTheme() {
 
 export default {
   name: "App",
-  components: { RouterView, FileNavigation, SidePanel, Bars3Icon, XMarkIcon },
+  components: { RouterLink, RouterView, FileNavigation, SidePanel, Bars3Icon, XMarkIcon },
   data() {
     return {
       loadedFile: null,
@@ -77,6 +79,7 @@ export default {
       theme: savedTheme(),
       recentFiles: readFeedHistory(),
       historyError: '',
+      historyController: null,
       historyStorageError: '',
       refreshController: null,
       refreshError: '',
@@ -86,6 +89,7 @@ export default {
   },
   watch: {
     '$route.fullPath'() {
+      this.cancelHistoryOpen();
       this.closeSidebar();
     },
     '$route.name'(name) {
@@ -106,6 +110,7 @@ export default {
   },
   beforeUnmount() {
     this.sidebarBreakpoint?.removeEventListener('change', this.onSidebarBreakpointChange);
+    this.cancelHistoryOpen();
     this.clearFeedRefresh();
   },
   computed: {
@@ -149,6 +154,7 @@ export default {
       this.loadedFile = { ...file, feed: markRaw(file.feed), version: this.fileVersion };
     },
     setRecentFiles(files) {
+      this.cancelHistoryOpen();
       this.recentFiles = files;
       this.historyError = '';
       try {
@@ -161,20 +167,35 @@ export default {
       }
     },
     async handleFeedLoaded(file) {
-      const { name, bytes, source, url, loadedAt, ageLabel } = file;
-      const entry = { name, bytes: encodeFeedSnapshot(bytes), source, url, loadedAt, ageLabel,
-        timestampIso: getFeedTimestampIso(file.feed.header) };
+      const { name, source, url } = file;
+      const entry = { name, source, timestampIso: getFeedTimestampIso(file.feed.header) };
+      if (source === 'url' || source === 'example') entry.url = url;
       this.setRecentFiles([entry, ...this.recentFiles].slice(0, HISTORY_LIMIT));
       await this.openFeed(file);
     },
-    async reopenFeed(entry) {
+    cancelHistoryOpen() {
+      this.historyController?.abort();
+      this.historyController = null;
+    },
+    async reopenFeed({ name, source, url }) {
+      if (!url || (source !== 'url' && source !== 'example')) return;
+      this.cancelHistoryOpen();
+      const controller = new AbortController();
+      this.historyController = controller;
       this.historyError = '';
       let file;
       try {
-        file = decodeFeed(decodeFeedSnapshot(entry.bytes), entry.name, { ...entry, loadedAt: entry.loadedAt ?? null });
+        const bytes = await downloadFeed(url, {
+          signal: controller.signal,
+          cache: source === 'url' ? 'no-store' : 'default',
+        });
+        if (controller.signal.aborted) return;
+        file = decodeFeed(bytes, name, { source, url });
       } catch (_) {
-        this.historyError = 'Unable to reopen this saved feed.';
+        if (!controller.signal.aborted) this.historyError = 'Unable to load this feed from its saved link.';
         return;
+      } finally {
+        if (this.historyController === controller) this.historyController = null;
       }
       await this.openFeed(file);
     },
@@ -274,6 +295,7 @@ export default {
       });
     },
     async resetFeed() {
+      this.cancelHistoryOpen();
       this.closeSidebar();
       this.clearFeedRefresh();
       await this.$router.push('/');

@@ -21,16 +21,16 @@ function formatFeedAge(header, loadedAt) {
     : sign + Math.floor(seconds / 60) + 'min ' + (seconds % 60) + 's';
 }
 
-export function decodeFeed(bytes, name, { source = 'upload', url = null, loadedAt = Date.now(), ageLabel } = {}) {
+export function decodeFeed(bytes, name, { source = 'upload', url = null } = {}) {
+  const loadedAt = Date.now();
   const feed = root.transit_realtime.FeedMessage.decode(bytes);
   return {
     feed,
     name,
     size: bytes.byteLength,
-    bytes,
     source,
     url,
     loadedAt,
-    ageLabel: ageLabel ?? formatFeedAge(feed.header, loadedAt),
+    ageLabel: formatFeedAge(feed.header, loadedAt),
   };
 }

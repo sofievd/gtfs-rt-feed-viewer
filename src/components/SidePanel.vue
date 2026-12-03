@@ -12,14 +12,16 @@
       <h2 class="text-base font-bold">History</h2>
       <ul v-if="recentFiles.length" class="mt-2 space-y-2 text-sm">
         <li v-for="(file, index) in recentFiles" :key="index">
-          <button type="button" class="block w-full cursor-pointer rounded text-left hover:underline"
-                  @click="$emit('open-history', file)">
-            <span class="block truncate" :title="file.name">{{ file.name }}</span>
-            <time v-if="file.timestampIso" :datetime="file.timestampIso" class="block whitespace-pre text-xs">
-              {{ file.timestampIso.slice(0, 10) + '  ' + file.timestampIso.slice(11, 19) + ' UTC' }}
-            </time>
-            <span v-else class="block text-xs">Feed timestamp unavailable</span>
-          </button>
+          <button v-if="file.url" type="button"
+                  class="block w-full cursor-pointer truncate rounded text-left hover:underline"
+                  :title="file.name" @click="$emit('open-history', file)">{{ file.name }}</button>
+          <span v-else class="block truncate" :title="file.name">{{ file.name }}</span>
+          <span v-if="file.source === 'upload'" class="block text-xs">Uploaded via device</span>
+          <span v-else-if="file.source === 'example'" class="block text-xs">Example files</span>
+          <time v-if="file.timestampIso" :datetime="file.timestampIso" class="block whitespace-pre text-xs">
+            {{ file.timestampIso.slice(0, 10) + '  ' + file.timestampIso.slice(11, 19) + ' UTC' }}
+          </time>
+          <span v-else class="block text-xs">Feed timestamp unavailable</span>
         </li>
       </ul>
       <p v-else class="mt-2 text-sm">Nothing to show yet</p>
